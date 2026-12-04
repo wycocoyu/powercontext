@@ -359,8 +359,12 @@ _DEFAULT_BINDING_INTEGRATION = "opencode"
 _GIT_ROOT_WORKSPACE_INTEGRATIONS = frozenset({"claude-code", "codex", "workbuddy", "zcode"})
 _REALPATH_CWD_WORKSPACE_INTEGRATIONS = frozenset({"bub", "hermes", "kimi-code"})
 _RESOLVED_CWD_WORKSPACE_INTEGRATIONS = frozenset({"dsh", "opencode", "pi"})
+_SHARED_ONLY_WORKSPACE_INTEGRATIONS = frozenset({"antigravity"})
 _HOST_WORKSPACE_INTEGRATIONS = (
-    _GIT_ROOT_WORKSPACE_INTEGRATIONS | _REALPATH_CWD_WORKSPACE_INTEGRATIONS | _RESOLVED_CWD_WORKSPACE_INTEGRATIONS
+    _GIT_ROOT_WORKSPACE_INTEGRATIONS
+    | _REALPATH_CWD_WORKSPACE_INTEGRATIONS
+    | _RESOLVED_CWD_WORKSPACE_INTEGRATIONS
+    | _SHARED_ONLY_WORKSPACE_INTEGRATIONS
 )
 
 
@@ -380,7 +384,7 @@ def _legacy_host_workspace_external_id(path: str, integration: str) -> str:
 def _workspace_binding_keys(cwd: Path, integration: str) -> list[ScopeBindingKey]:
     """Return the workspace keys that resolution tries in order, matching the host plugin's sequence."""
 
-    if integration == SHARED_WORKSPACE_INTEGRATION:
+    if integration == SHARED_WORKSPACE_INTEGRATION or integration in _SHARED_ONLY_WORKSPACE_INTEGRATIONS:
         shared_keys: list[ScopeBindingKey] = []
         for shared_root, _host_path in workspace_locations(str(cwd), git_root=True):
             shared_id = workspace_identity(shared_root)
@@ -437,7 +441,11 @@ def _resolve_clear_cwd_binding_target(cwd: Path, integration: str | None) -> lis
     if shared_id is None:
         raise typer.BadParameter("Workspace path cannot be encoded as UTF-8.", param_hint="--cwd")  # noqa: TRY003
     keys = [_binding_key(SHARED_WORKSPACE_INTEGRATION, _BINDING_KIND_WORKSPACE, shared_id)]
-    if target != SHARED_WORKSPACE_INTEGRATION and host_path is not None:
+    if (
+        target != SHARED_WORKSPACE_INTEGRATION
+        and target not in _SHARED_ONLY_WORKSPACE_INTEGRATIONS
+        and host_path is not None
+    ):
         keys.append(
             _binding_key(target, _BINDING_KIND_WORKSPACE, _legacy_host_workspace_external_id(host_path, target))
         )

@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
 from collections.abc import Sequence
@@ -30,15 +31,22 @@ if str(_PLUGIN_ROOT) not in sys.path:
 
 from antigravity_host import ANTIGRAVITY  # noqa: E402
 from antigravity_settings import AntigravityPluginSettings  # noqa: E402
-from powercontext_lifecycle.scope_binding import bind_scope, clear_scope_binding, resolve_scope_id  # noqa: E402
+from powercontext_lifecycle.scope_binding import (  # noqa: E402
+    bind_scope,
+    clear_scope_binding,
+    diagnose_scope_binding,
+    resolve_scope_id,
+)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--cwd", default=os.getcwd())
+    parser.add_argument("--session-id")
     action = parser.add_mutually_exclusive_group()
     action.add_argument("--bind-scope", metavar="SCOPE_ID")
     action.add_argument("--clear-scope", action="store_true")
+    action.add_argument("--diagnose", action="store_true")
     arguments = parser.parse_args(argv)
     loaded = AntigravityPluginSettings.from_environment()
     settings = loaded.scope_binding_settings()
@@ -48,7 +56,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if arguments.clear_scope:
         clear_scope_binding(ANTIGRAVITY, arguments.cwd, settings=settings, deadline=deadline)
-    print(resolve_scope_id(ANTIGRAVITY, arguments.cwd, session_id=None, settings=settings, deadline=deadline))
+    if arguments.diagnose:
+        print(
+            json.dumps(
+                diagnose_scope_binding(
+                    ANTIGRAVITY, arguments.cwd, session_id=arguments.session_id, settings=settings, deadline=deadline
+                )
+            )
+        )
+        return 0
+    print(
+        resolve_scope_id(
+            ANTIGRAVITY, arguments.cwd, session_id=arguments.session_id, settings=settings, deadline=deadline
+        )
+    )
     return 0
 
 
